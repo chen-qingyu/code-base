@@ -1,8 +1,8 @@
 [package]
 name = "decimal_fraction"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 
 [dependencies]
-pyinrs = "1.8"
+pyinrs = "1.9"
 regex = "1.10"

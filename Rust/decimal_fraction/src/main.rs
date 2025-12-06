@@ -4,6 +4,7 @@
 //! @version
 //!   - v0.1.0 实现十进制循环小数和分数互相转换的功能
 //!   - v0.2.0 十进制小数拓展到任意进制小数
+//!   - v0.3.0 使用最新版的pyinrs，扩大小数表示范围
 
 use core::str;
 use std::io::{self, Write};
@@ -12,7 +13,7 @@ use pyinrs::Fraction;
 use regex::Regex;
 
 fn main() {
-    println!("小数/分数转换系统 demo v0.2.0 by 青羽");
+    println!("小数/分数转换系统 demo by 青羽");
     println!("输入小数，输出分数，反之亦然");
     println!("小数格式：整数部分[.小数部分[~循环节]][#进制]");
     println!("Example: 1, 1.23, 0.~3, 0.24~9, 0.0~0011#2");
@@ -35,6 +36,8 @@ fn main() {
     println!("\rGood bye~");
 }
 
+type Int = i128;
+
 fn fraction_to_decimal(line: &str) -> String {
     let f = line.parse::<Fraction>().unwrap();
 
@@ -51,12 +54,12 @@ fn decimal_to_fraction(line: &str) -> String {
     let caps = re_dec.captures(line).unwrap();
     let base = caps.get(4).map_or(10, |x| x.as_str().parse::<u32>().unwrap());
 
-    let integral = i32::from_str_radix(&caps[1], base).unwrap().abs();
-    let decimal = caps.get(2).map(|x| i32::from_str_radix(x.as_str(), base).unwrap());
-    let cyclic = caps.get(3).map(|x| i32::from_str_radix(x.as_str(), base).unwrap());
+    let integral = Int::from_str_radix(&caps[1], base).unwrap().abs();
+    let decimal = caps.get(2).map(|x| Int::from_str_radix(x.as_str(), base).unwrap());
+    let cyclic = caps.get(3).map(|x| Int::from_str_radix(x.as_str(), base).unwrap());
 
     let is_negative = caps[1].contains('-');
-    let base = base as i32;
+    let base = base as Int;
 
     // x = c/((base^len(c)-1)*(base^len(d))) = c/(base^len(c+d)-base^len(d))
     let f = match (integral, decimal, cyclic) {
@@ -65,26 +68,26 @@ fn decimal_to_fraction(line: &str) -> String {
         // 非循环小数
         (i, Some(d), None) => {
             let decimal_len = caps[2].len() as u32;
-            Fraction::from((i * i32::pow(base, decimal_len) + d, i32::pow(base, decimal_len)))
+            Fraction::from((i * Int::pow(base, decimal_len) + d, Int::pow(base, decimal_len)))
         }
         // 循环小数-无非循环部分
         (i, None, Some(c)) => {
             let cyclic_len = caps[3].len() as u32;
-            Fraction::from(i) + Fraction::from((c, i32::pow(base, cyclic_len) - 1))
+            Fraction::from(i) + Fraction::from((c, Int::pow(base, cyclic_len) - 1))
         }
         // 循环小数-有非循环部分
         (i, Some(d), Some(c)) => {
             let decimal_len = caps[2].len() as u32;
             let cyclic_len = caps[3].len() as u32;
-            Fraction::from((i * i32::pow(base, decimal_len) + d, i32::pow(base, decimal_len)))
-                + Fraction::from((c, i32::pow(base, cyclic_len + decimal_len) - i32::pow(base, decimal_len)))
+            Fraction::from((i * Int::pow(base, decimal_len) + d, Int::pow(base, decimal_len)))
+                + Fraction::from((c, Int::pow(base, cyclic_len + decimal_len) - Int::pow(base, decimal_len)))
         }
     };
     format!("{}", if is_negative { -f } else { f })
 }
 
 /// a: 被除数, b: 除数, 返回(循环节起始位置, 循环节长度)
-fn find_cyclic(a: i32, b: i32) -> Option<(usize, usize)> {
+fn find_cyclic(a: Int, b: Int) -> Option<(usize, usize)> {
     if b == 0 {
         panic!("Error: Divide by zero.");
     }
@@ -162,5 +165,14 @@ mod tests {
         assert_eq!(decimal_to_fraction("0.0~0011#2"), "1/10"); // 0.0001100110011...(2) = 0.1(10)
         assert_eq!(decimal_to_fraction("-0.0~0011#2"), "-1/10"); // -0.0001100110011...(2) = -0.1(10)
         assert_eq!(decimal_to_fraction("0.~1#2"), "1"); // 0.111...(2) = 0.999...(10) = 1
+
+        assert_eq!(
+            decimal_to_fraction(std::f64::consts::PI.to_string().as_str()),
+            Fraction::from((3141592653589793i128, 1000000000000000)).to_string()
+        );
+        assert_eq!(
+            decimal_to_fraction(std::f64::consts::E.to_string().as_str()),
+            Fraction::from((2718281828459045i128, 1000000000000000)).to_string()
+        );
     }
 }
